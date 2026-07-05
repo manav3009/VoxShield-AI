@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoxShield AI - Security Chatbot</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Orbitron (High-Tech) & Space Grotesk (Body) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Three.js for hardware-accelerated 3D graphics -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <!-- Vanilla Tilt for interactive 3D parallax hover cards -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="../static/css/styles.css">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'glow': 'glow 2s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'bounce-slow': 'bounce 2s infinite',
+                    },
+                    keyframes: {
+                        glow: {
+                            '0%, 100%': { 'box-shadow': '0 0 5px rgba(59,130,246,0.5)' },
+                            '50%': { 'box-shadow': '0 0 20px rgba(59,130,246,0.8)' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+        }
+
+        .text-3d-title {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 900;
+            color: #ffffff;
+            background: linear-gradient(135deg, #22d3ee 0%, #a78bfa 50%, #f472b6 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)) 
+                    drop-shadow(0 4px 15px rgba(124, 58, 237, 0.5));
+            transform: perspective(600px) rotateX(4deg);
+        }
+
+        .text-3d-subtitle {
+            font-family: 'Orbitron', sans-serif;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            background: linear-gradient(to right, #60a5fa, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+        }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #06b6d4; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #0891b2; }
+        
+        /* Voice recording animation */
+        @keyframes recordingPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.1); opacity: 0.7; }
+        }
+        .recording-active {
+            animation: recordingPulse 1.5s ease-in-out infinite;
+        }
+        
+        /* Custom Cursor styling */
+        html, body {
+            cursor: auto !important;
+        }
+        
+        #custom-cursor {
+            width: 32px;
+            height: 32px;
+            border: 2px solid rgba(6, 182, 212, 0.6);
+            border-radius: 50%;
+            position: fixed;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            transition: width 0.2s, height 0.2s, border-color 0.2s, background-color 0.2s, transform 0.1s ease-out;
+            mix-blend-mode: difference;
+        }
+        
+        #custom-cursor-dot {
+            width: 8px;
+            height: 8px;
+            background-color: #06b6d4;
+            border-radius: 50%;
+            position: fixed;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            transition: transform 0.05s ease-out;
+        }
+        
+        @media (hover: none) {
+            #custom-cursor, #custom-cursor-dot {
+                display: none !important;
+            }
+            html, body {
+                cursor: auto !important;
+            }
+        }
+    </style>
+    
+    
+</head>
+<body class="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 min-h-screen">
+    <!-- Custom Cursor Glow -->
+    <div id="custom-cursor"></div>
+    <div id="custom-cursor-dot"></div>
+
+    <!-- Global Interactive 3D Background Canvas -->
+    <canvas id="three-global-bg" class="fixed top-0 left-0 w-full h-full pointer-events-none" style="z-index: -1;"></canvas>
+    
+    <!-- Navigation Bar -->
+    <nav class="bg-gray-900/90 backdrop-blur-md border-b border-blue-500/30 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center space-x-3">
+                    <i class="fas fa-shield-halved text-3xl text-cyan-400 animate-pulse-slow"></i>
+                    <span class="text-xl font-black tracking-wider bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-400 bg-clip-text text-transparent" style="font-family: 'Orbitron', sans-serif;">
+                        VoxShield AI
+                    </span>
+                </div>
+                
+                
+                <div id="nav-user-controls" class="flex items-center space-x-4" style="display: none;">
+                    <!-- Back Navigation Button -->
+                    <button onclick="goBack()" class="px-3 py-2 bg-gray-700/50 hover:bg-gray-700/70 text-gray-300 rounded-lg transition-all duration-300 text-sm">
+                        <i class="fas fa-arrow-left mr-1"></i> Back
+                    </button>
+                    
+                    <span class="text-gray-300 text-sm">
+                        <i class="fas fa-user-shield mr-1"></i> <span id="nav-username">admin</span>
+                    </span>
+                    <button onclick="logout()" class="px-4 py-2 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg transition-all duration-300 text-sm">
+                        <i class="fas fa-sign-out-alt mr-1"></i> Logout
+                    </button>
+                </div>
+    
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="max-w-5xl mx-auto">
+    <!-- Navigation Buttons -->
+    <div class="flex gap-3 mb-6">
+        <a href="../dashboard.html" class="px-4 py-2 bg-gray-700/50 hover:bg-gray-700/70 text-gray-300 rounded-lg transition-all duration-300">
+            <i class="fas fa-tachometer-alt mr-2"></i>Dashboard
+        </a>
+        <button onclick="window.history.back()" class="px-4 py-2 bg-gray-700/50 hover:bg-gray-700/70 text-gray-300 rounded-lg transition-all duration-300">
+            <i class="fas fa-arrow-left mr-2"></i>Previous Page
+        </button>
+    </div>
+    
+    <div class="bg-gray-800/50 backdrop-blur-sm rounded-xl border border-pink-500/30 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-pink-600/20 to-purple-600/20 p-4 border-b border-pink-500/30">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-3">
+                    <!-- 3D AI Core Canvas -->
+                    <div class="relative w-12 h-12 flex items-center justify-center">
+                        <div id="three-core-container" class="absolute inset-0"></div>
+                        <i class="fas fa-robot text-xl text-pink-500/60 z-10 pointer-events-none"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white">AI Security Assistant</h1>
+                        <p class="text-xs text-gray-400">Specialized in Scam Detection & Cybersecurity</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span class="text-xs text-gray-400">Online</span>
+                    <button id="clearChatBtn" class="ml-2 px-2 py-1 bg-gray-700/50 hover:bg-gray-700/70 text-gray-400 rounded text-xs transition">
+                        <i class="fas fa-trash-alt mr-1"></i>Clear
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Chat Messages Area -->
+        <div id="chatMessages" class="h-[500px] overflow-y-auto p-4 space-y-4 bg-gradient-to-b from-gray-900/50 to-gray-800/50">
+            <!-- Welcome Message -->
+            <div class="flex items-start space-x-3 animate-slide-up">
+                <div class="w-10 h-10 bg-pink-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-robot text-pink-500 text-lg"></i>
+                </div>
+                <div class="flex-1 bg-gray-900/50 rounded-lg p-3 max-w-[85%]">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <span class="text-pink-400 text-xs font-semibold">AI ASSISTANT</span>
+                        <span class="text-gray-600 text-xs">• just now</span>
+                    </div>
+                    <p class="text-gray-300 text-sm">👋 <strong>Hello! I'm your AI Security Assistant</strong></p>
+                    <p class="text-gray-400 text-sm mt-2">I can help you with:</p>
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <div class="flex items-center space-x-2 text-xs text-gray-400">
+                            <i class="fas fa-check-circle text-green-500"></i>
+                            <span>Identifying scam calls</span>
+                        </div>
+                        <div class="flex items-center space-x-2 text-xs text-gray-400">
+                            <i class="fas fa-check-circle text-green-500"></i>
+                            <span>Banking/OTP security</span>
+                        </div>
+                        <div class="flex items-center space-x-2 text-xs text-gray-400">
+                            <i class="fas fa-check-circle text-green-500"></i>
+                            <span>Reporting fraud</span>
+                        </div>
+                        <div class="flex items-center space-x-2 text-xs text-gray-400">
+                            <i class="fas fa-check-circle text-green-500"></i>
+                            <span>Protection tips</span>
+                        </div>
+                    </div>
+                    <div class="mt-3 p-2 bg-yellow-500/10 rounded border border-yellow-500/30">
+                        <p class="text-yellow-400 text-xs">
+                            <i class="fas fa-lightbulb mr-1"></i>
+                            <strong>Try asking:</strong> "How to identify a scam call?" or "What is bank OTP scam?"
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Quick Suggestions Carousel -->
+        <div class="px-4 py-3 border-t border-gray-700 bg-gray-900/30">
+            <p class="text-xs text-gray-500 mb-2"><i class="fas fa-bolt mr-1 text-yellow-500"></i>Quick questions:</p>
+            <div class="flex gap-2 overflow-x-auto pb-2 scrollbar-thin">
+                <button onclick="quickQuestion('How to identify a scam call?')" class="flex-shrink-0 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 rounded-full text-xs transition whitespace-nowrap">
+                    🔍 Identify scam call
+                </button>
+                <button onclick="quickQuestion('What is bank OTP scam?')" class="flex-shrink-0 px-3 py-1.5 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-full text-xs transition whitespace-nowrap">
+                    🏦 Bank OTP scam
+                </button>
+                <button onclick="quickQuestion('How to report a scam?')" class="flex-shrink-0 px-3 py-1.5 bg-green-600/20 hover:bg-green-600/30 text-green-400 rounded-full text-xs transition whitespace-nowrap">
+                    📞 Report scam
+                </button>
+                <button onclick="quickQuestion('What is phishing?')" class="flex-shrink-0 px-3 py-1.5 bg-purple-600/20 hover:bg-purple-600/30 text-purple-400 rounded-full text-xs transition whitespace-nowrap">
+                    🎣 What is phishing?
+                </button>
+                <button onclick="quickQuestion('Credit card scam prevention')" class="flex-shrink-0 px-3 py-1.5 bg-yellow-600/20 hover:bg-yellow-600/30 text-yellow-400 rounded-full text-xs transition whitespace-nowrap">
+                    💳 Credit card scams
+                </button>
+                <button onclick="quickQuestion('IRS scam warning signs')" class="flex-shrink-0 px-3 py-1.5 bg-orange-600/20 hover:bg-orange-600/30 text-orange-400 rounded-full text-xs transition whitespace-nowrap">
+                    🇺🇸 IRS scams
+                </button>
+                <button onclick="quickQuestion('What is vishing?')" class="flex-shrink-0 px-3 py-1.5 bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-400 rounded-full text-xs transition whitespace-nowrap">
+                    📞 Vishing attacks
+                </button>
+                <button onclick="quickQuestion('How to protect personal information?')" class="flex-shrink-0 px-3 py-1.5 bg-teal-600/20 hover:bg-teal-600/30 text-teal-400 rounded-full text-xs transition whitespace-nowrap">
+                    🔐 Protect personal info
+                </button>
+            </div>
+        </div>
+        
+        <!-- Input Area -->
+        <div class="p-4 border-t border-gray-700 bg-gray-900/50">
+            <div class="flex space-x-3">
+                <div class="flex-1 relative">
+                    <input type="text" id="userInput" placeholder="Ask me anything about scams, fraud, or cybersecurity..." 
+                           class="w-full px-4 py-3 bg-gray-900/50 border border-gray-600 rounded-lg focus:outline-none focus:border-pink-500 text-white text-sm pr-10">
+                    <i class="fas fa-lock absolute right-3 top-3 text-gray-500 text-xs"></i>
+                </div>
+                <button id="sendBtn" class="px-5 py-3 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white rounded-lg transition-all duration-300">
+                    <i class="fas fa-paper-plane"></i>
+                </button>
+            </div>
+            <div class="flex justify-between items-center mt-2">
+                <p class="text-xs text-gray-500">
+                    <i class="fas fa-shield-alt mr-1 text-green-500"></i> 
+                    AI assistant specialized in cybersecurity & scam prevention
+                </p>
+                <p class="text-xs text-gray-600">
+                    <i class="fas fa-database mr-1"></i>Powered by Advanced AI
+                </p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Disclaimer Modal (Hidden by default) -->
+    <div class="mt-4 p-3 bg-yellow-500/10 rounded-lg border border-yellow-500/30">
+        <p class="text-yellow-400 text-xs text-center">
+            <i class="fas fa-info-circle mr-1"></i>
+            <strong>Note:</strong> This AI assistant provides information for educational purposes. Always verify critical security information through official channels.
+        </p>
+    </div>
+</div>
+
+<script>
+const chatMessages = document.getElementById('chatMessages');
+const userInput = document.getElementById('userInput');
+const sendBtn = document.getElementById('sendBtn');
+const clearChatBtn = document.getElementById('clearChatBtn');
+
+// Store chat history in localStorage
+let chatHistory = [];
+
+// Load chat history on page load
+function loadChatHistory() {
+    const saved = localStorage.getItem('voxshield_chat_history');
+    if (saved) {
+        try {
+            chatHistory = JSON.parse(saved);
+            // Display saved messages
+            chatHistory.forEach(msg => {
+                if (msg.role === 'user') {
+                    displayUserMessage(msg.content, false);
+                } else {
+                    displayBotMessage(msg.content, false);
+                }
+            });
+        } catch(e) {
+            console.error('Error loading chat history:', e);
+        }
+    }
+}
+
+// Save chat history
+function saveChatHistory() {
+    localStorage.setItem('voxshield_chat_history', JSON.stringify(chatHistory));
+}
+
+// Clear chat history
+clearChatBtn.addEventListener('click', () => {
+    if (confirm('Clear all chat history?')) {
+        chatHistory = [];
+        localStorage.removeItem('voxshield_chat_history');
+        // Reset chat area but keep welcome message
+        chatMessages.innerHTML = `
+            <div class="flex items-start space-x-3 animate-slide-up">
+                <div class="w-10 h-10 bg-pink-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-robot text-pink-500 text-lg"></i>
+                </div>
+                <div class="flex-1 bg-gray-900/50 rounded-lg p-3 max-w-[85%]">
+                    <div class="flex items-center space-x-2 mb-2">
+                        <span class="text-pink-400 text-xs font-semibold">AI ASSISTANT</span>
+                        <span class="text-gray-600 text-xs">• just now</span>
+                    </div>
+                    <p class="text-gray-300 text-sm">👋 Chat history cleared! How can I help you today?</p>
+                </div>
+            </div>
+        `;
+    }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+userInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendMessage();
+});
+
+function quickQuestion(question) {
+    userInput.value = question;
+    sendMessage();
+}
+
+async function sendMessage() {
+    const message = userInput.value.trim();
+    if (!message) return;
+    
+    // Disable input while processing
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    
+    // Add user message to chat
+    displayUserMessage(message);
+    
+    // Save to history
+    chatHistory.push({ role: 'user', content: message, timestamp: new Date().toISOString() });
+    saveChatHistory();
+    
+    userInput.value = '';
+    
+    // Show typing indicator
+    window.isThinkingChatbot = true;
+    const typingId = showTypingIndicator();
+    
+    try {
+        // Simulate network delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        let responseText = "";
+        const lowerMsg = message.toLowerCase();
+        
+        if (lowerMsg.includes('identify') || lowerMsg.includes('how to know') || lowerMsg.includes('scam call')) {
+            responseText = "**Here is how you can identify a scam call:**\n\n1. **High Pressure/Urgency**: The caller creates panic, threatening arrest, account blocking, or law enforcement actions.\n2. **Requests for Sensitive Info**: They ask for passwords, PINs, bank account numbers, or OTP codes.\n3. **Suspicious Payments**: They demand payment via gift cards, wire transfers, or cryptocurrency.\n4. **Unsolicited Calling**: It is a cold call you were not expecting from a government agency or service provider.";
+        } else if (lowerMsg.includes('otp') || lowerMsg.includes('bank otp')) {
+            responseText = "**Bank OTP Scam Alert:**\n\nScammers often call claiming your bank account or card is blocked. They will ask you to share the OTP sent to your phone to 'verify' your identity or 'unblock' the account.\n\n⚠️ **CRITICAL RULE**: Real banks will **NEVER** ask you for an OTP. Sharing an OTP gives the scammer access to transfer money from your account instantly.";
+        } else if (lowerMsg.includes('report') || lowerMsg.includes('how to report')) {
+            responseText = "**Steps to Report a Scam Call:**\n\n1. **In India**: Report online to the National Cyber Crime Portal at **cybercrime.gov.in** or dial the national helpline **1930**.\n2. **In US**: File a complaint with the Federal Trade Commission (FTC) at **reportfraud.ftc.gov**.\n3. **Contact Your Bank**: If you shared any banking details, call the official number on the back of your card immediately to freeze your account.";
+        } else if (lowerMsg.includes('phishing') || lowerMsg.includes('vishing')) {
+            responseText = "**Phishing & Vishing Explained:**\n\n* **Phishing** is fraud done via emails or messages containing malicious links.\n* **Vishing (Voice Phishing)** is phone fraud where scammers mimic trusted agents to extract sensitive details.\n\n*Both aim to steal your identity or funds by exploiting trust.*";
+        } else if (lowerMsg.includes('irs') || lowerMsg.includes('tax')) {
+            responseText = "**IRS Scam Alert:**\n\nScammers call claiming to be IRS agents warning about back-taxes. They threaten arrest or lawsuits unless paid immediately via gift cards or wire transfer.\n\n⚠️ **Note**: The IRS will never call you out of the blue or demand payment via gift cards. They communicate first via official physical mail.";
+        } else if (lowerMsg.includes('credit card')) {
+            responseText = "**Credit Card Scams:**\n\nCommon tactics include offering low-interest cards, card upgrade offers, or alerts about 'suspicious activity' to make you press keys or verify details.\n\n🔒 **Tip**: Never press numbers or talk to automated lines. Call your bank using the official support number.";
+        } else {
+            responseText = "Thank you for asking! I'm a static AI Security Assistant. \n\nRemember to:\n• **Never share OTPs, PINs, or passwords.**\n• **Avoid clicking links in unsolicited messages.**\n• **Hang up and call official support lines to verify claims.**\n\nHow else can I help you protect yourself?";
+        }
+        
+        // Remove typing indicator
+        window.isThinkingChatbot = false;
+        removeTypingIndicator(typingId);
+        
+        // Add bot response
+        displayBotMessage(responseText);
+        
+        // Save to history
+        chatHistory.push({ role: 'assistant', content: responseText, timestamp: new Date().toISOString() });
+        saveChatHistory();
+        
+    } catch (error) {
+        window.isThinkingChatbot = false;
+        removeTypingIndicator(typingId);
+        displayBotMessage('❌ Sorry, I encountered an error. Please try again.');
+        console.error('Chatbot error:', error);
+    } finally {
+        sendBtn.disabled = false;
+        sendBtn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+    }
+}
+
+function displayUserMessage(message, saveToHistory = true) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'flex items-start space-x-3 animate-slide-up justify-end';
+    
+    messageDiv.innerHTML = `
+        <div class="flex-1 bg-blue-600/20 rounded-lg p-3 max-w-[75%] ml-auto">
+            <div class="flex items-center justify-end space-x-2 mb-1">
+                <span class="text-gray-500 text-xs">${new Date().toLocaleTimeString()}</span>
+                <span class="text-blue-400 text-xs font-semibold">YOU</span>
+            </div>
+            <p class="text-white text-sm">${escapeHtml(message)}</p>
+        </div>
+        <div class="w-8 h-8 bg-blue-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-user text-blue-400 text-sm"></i>
+        </div>
+    `;
+    
+    chatMessages.appendChild(messageDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function displayBotMessage(message, saveToHistory = true) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = 'flex items-start space-x-3 animate-slide-up';
+    
+    // Format the message with markdown-style
+    let formattedMessage = escapeHtml(message);
+    formattedMessage = formattedMessage.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+    formattedMessage = formattedMessage.replace(/\n/g, '<br>');
+    formattedMessage = formattedMessage.replace(/•/g, '•');
+    formattedMessage = formattedMessage.replace(/✅/g, '✅');
+    formattedMessage = formattedMessage.replace(/⚠️/g, '⚠️');
+    formattedMessage = formattedMessage.replace(/🚨/g, '🚨');
+    formattedMessage = formattedMessage.replace(/🔴/g, '🔴');
+    formattedMessage = formattedMessage.replace(/🟡/g, '🟡');
+    formattedMessage = formattedMessage.replace(/🟢/g, '🟢');
+    
+    messageDiv.innerHTML = `
+        <div class="w-8 h-8 bg-pink-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-robot text-pink-500 text-sm"></i>
+        </div>
+        <div class="flex-1 bg-gray-900/50 rounded-lg p-3 max-w-[75%]">
+            <div class="flex items-center space-x-2 mb-2">
+                <span class="text-pink-400 text-xs font-semibold">AI ASSISTANT</span>
+                <span class="text-gray-600 text-xs">• ${new Date().toLocaleTimeString()}</span>
+            </div>
+            <div class="text-gray-300 text-sm leading-relaxed">${formattedMessage}</div>
+        </div>
+    `;
+    
+    chatMessages.appendChild(messageDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function showTypingIndicator() {
+    const id = 'typing-' + Date.now();
+    const typingDiv = document.createElement('div');
+    typingDiv.id = id;
+    typingDiv.className = 'flex items-start space-x-3';
+    typingDiv.innerHTML = `
+        <div class="w-8 h-8 bg-pink-500/20 rounded-full flex items-center justify-center flex-shrink-0">
+            <i class="fas fa-robot text-pink-500 text-sm"></i>
+        </div>
+        <div class="flex-1 bg-gray-900/50 rounded-lg p-3 max-w-[75%]">
+            <div class="flex space-x-1">
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0s"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+            </div>
+            <p class="text-gray-500 text-xs mt-1">AI is thinking...</p>
+        </div>
+    `;
+    chatMessages.appendChild(typingDiv);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+    return id;
+}
+
+function removeTypingIndicator(id) {
+    const element = document.getElementById(id);
+    if (element) element.remove();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Load chat history on page load
+loadChatHistory();
+
+// 3D Core Visualizer
+let coreRenderer, coreScene, coreCamera, coreMesh;
+let coreClock = new THREE.Clock();
+window.isThinkingChatbot = false;
+
+function init3DCore() {
+    const container = document.getElementById('three-core-container');
+    if (!container) return;
+    
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    
+    coreScene = new THREE.Scene();
+    coreCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+    coreCamera.position.z = 3;
+    
+    coreRenderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+    coreRenderer.setSize(width, height);
+    coreRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(coreRenderer.domElement);
+    
+    const geometry = new THREE.OctahedronGeometry(1.0, 1);
+    const material = new THREE.MeshBasicMaterial({
+        color: 0xec4899,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.8
+    });
+    
+    coreMesh = new THREE.Mesh(geometry, material);
+    coreScene.add(coreMesh);
+    
+    const pointsGeom = new THREE.OctahedronGeometry(0.5, 0);
+    const pointsMat = new THREE.PointsMaterial({
+        color: 0xa855f7,
+        size: 0.08,
+        transparent: true,
+        opacity: 0.9
+    });
+    const corePoints = new THREE.Points(pointsGeom, pointsMat);
+    coreScene.add(corePoints);
+    
+    function draw() {
+        requestAnimationFrame(draw);
+        
+        const elapsedTime = coreClock.getElapsedTime();
+        
+        const isThinking = window.isThinkingChatbot === true;
+        const spinSpeed = isThinking ? 6.0 : 0.8;
+        
+        coreMesh.rotation.y = elapsedTime * 0.4 * spinSpeed;
+        coreMesh.rotation.x = elapsedTime * 0.2 * spinSpeed;
+        corePoints.rotation.y = -elapsedTime * 0.6 * spinSpeed;
+        
+        const scale = 1.0 + Math.sin(elapsedTime * 3.0) * 0.06;
+        coreMesh.scale.set(scale, scale, scale);
+        
+        coreRenderer.render(coreScene, coreCamera);
+    }
+    
+    draw();
+    
+    window.addEventListener('resize', () => {
+        if (!container || !coreRenderer || !coreCamera) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        coreCamera.aspect = w / h;
+        coreCamera.updateProjectionMatrix();
+        coreRenderer.setSize(w, h);
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    init3DCore();
+});
+</script>
+
+<style>
+/* Custom scrollbar for chat */
+#chatMessages::-webkit-scrollbar {
+    width: 4px;
+}
+#chatMessages::-webkit-scrollbar-track {
+    background: #1f2937;
+    border-radius: 10px;
+}
+#chatMessages::-webkit-scrollbar-thumb {
+    background: #ec4899;
+    border-radius: 10px;
+}
+#chatMessages::-webkit-scrollbar-thumb:hover {
+    background: #be185d;
+}
+
+/* Animation for new messages */
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+}
+
+/* Bounce animation for typing indicator */
+@keyframes bounce {
+    0%, 60%, 100% {
+        transform: translateY(0);
+    }
+    30% {
+        transform: translateY(-5px);
+    }
+}
+
+.animate-bounce {
+    animation: bounce 1.4s ease-in-out infinite;
+}
+</style>
+    </main>
+    
+    <!-- Footer -->
+    <footer class="bg-gray-900/50 border-t border-cyan-500/20 mt-16 py-6">
+        <div class="max-w-7xl mx-auto px-4 text-center text-gray-400 text-sm">
+            <p>🛡️ <span class="font-bold text-cyan-400" style="font-family: 'Orbitron';">VoxShield AI</span> - Real-Time Audio Fraud Call Detection to Prevent Scam | Powered by Advanced AI Detection</p>
+        </div>
+    </footer>
+    
+    <!-- Global JavaScript -->
+    <script>
+        // Client-side session check
+        document.addEventListener('DOMContentLoaded', () => {
+            const loggedIn = localStorage.getItem('voxshield_logged_in') === 'true';
+            const username = localStorage.getItem('voxshield_username') || 'admin';
+            const controls = document.getElementById('nav-user-controls');
+            const navUsername = document.getElementById('nav-username');
+            
+            if (controls) {
+                if (loggedIn) {
+                    controls.style.display = 'flex';
+                    if (navUsername) navUsername.textContent = username;
+                } else {
+                    controls.style.display = 'none';
+                    // If on dashboard or modules pages, redirect to login unless it is index.html
+                    const path = window.location.pathname;
+                    if (path.includes('dashboard.html') || path.includes('modules/')) {
+                        const relativePrefix = path.includes('modules/') ? '../' : './';
+                        window.location.href = relativePrefix + 'login.html';
+                    }
+                }
+            }
+        });
+        
+        function logout() {
+            localStorage.removeItem('voxshield_logged_in');
+            localStorage.removeItem('voxshield_username');
+            const path = window.location.pathname;
+            const relativePrefix = path.includes('modules/') ? '../' : './';
+            window.location.href = relativePrefix + 'index.html';
+        }
+        
+        function goBack() {
+            window.history.back();
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            document.body.classList.add('animate-slide-up');
+        });
+    </script>
+    
+    
+</body>
+</html>
